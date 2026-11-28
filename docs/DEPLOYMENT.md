@@ -1,28 +1,124 @@
-# Deployment guide (Supabase + Vercel)
+# Deployment guide (Supabase + Vercel) — beginner version
 
-Do the steps **in this order**. Several values from one step are needed in the next. Keep a scratch note with: `PROJECT_REF`, `SUPABASE_URL`, `PUBLISHABLE_KEY`, `APP_ORIGIN`, `META_APP_ID`.
+This guide puts OmniConnect online.
 
-> Everything here is your **own** infrastructure. Never reuse another project's Supabase ref, keys or repository.
+**Do the steps in this exact order.** Later steps need values from earlier ones.
 
-## 0. Prerequisites
+---
 
-* Node.js 22+, a GitHub account, a Vercel account, a Supabase account, a Facebook account (for the Meta developer app).
-* Locally: `npm ci`, then `npm run check` should pass (typecheck, build, tests, Deno typecheck, secret scan).
+## Important rules
 
-## 1. GitHub
+1. Use **your own** GitHub repo, Supabase project, and Vercel project. Never copy another project’s keys or URLs.
+2. Keep a notepad with these values as you create them:
+
+| Name | What it is | Example |
+|---|---|---|
+| `PROJECT_REF` | Short Supabase project id | `abcd1234` |
+| `SUPABASE_URL` | Full Supabase API URL | `https://abcd1234.supabase.co` |
+| `PUBLISHABLE_KEY` | Supabase anon / publishable key | long public key |
+| `APP_ORIGIN` | Your live Vercel website | `https://omniconnect-you.vercel.app` |
+| `META_APP_ID` | Meta App ID (from Meta guide) | `1234567890` |
+
+3. Secrets stay on the server (Supabase). Public values can go in Vercel.
+
+---
+
+## Step 0 — Prerequisites
+
+**Goal:** Make sure your computer and accounts are ready.
+
+You need:
+
+- Node.js **22+**
+- A GitHub account
+- A Vercel account
+- A Supabase account
+- A Facebook account (for the Meta developer app later)
+
+On your computer, in the project folder, run:
 
 ```bash
-git init -b main && git add -A && git commit -m "OmniConnect assessment"
-gh repo create omniconnect --private --source=. --push   # or create it in the browser and push
+npm ci
+npm run check
 ```
 
-Before the first push run `bash scripts/secret-scan.sh` (CI also runs it). Share a **private** repo with `info@creativexlab.online`'s reviewer account if the brief allows, or make it public.
+`npm run check` should pass (typecheck, build, tests, Deno typecheck, secret scan).
 
-## 2. Supabase project
+Done when: accounts exist and `npm run check` passes.
 
-1. https://supabase.com/dashboard -> **New project**. Choose a strong database password and a nearby region.
-2. Note **Project Settings -> API**: the Project URL (`SUPABASE_URL`) and the **publishable (anon) key**. Never use the `service_role` key anywhere except Supabase's own function runtime (it is injected automatically).
-3. Link the CLI and apply the schema (creates tables, RLS, functions, the private storage bucket and realtime):
+---
+
+## Step 1 — Put the code on GitHub
+
+**Goal:** Create a GitHub repository for the project.
+
+### Option A — using GitHub CLI
+
+```bash
+git init -b main
+git add -A
+git commit -m "OmniConnect assessment"
+bash scripts/secret-scan.sh
+gh repo create omniconnect --private --source=. --push
+```
+
+### Option B — using the browser
+
+1. Create a new private repository on GitHub
+2. Push your local code to it
+
+### Before first push
+
+Always run:
+
+```bash
+bash scripts/secret-scan.sh
+```
+
+This checks that no secrets are about to be uploaded.
+
+### Sharing
+
+- Keep the repo **private**, and invite the reviewer if the brief allows  
+  or
+- Make it public if required
+
+Done when: your code is on GitHub and the secret scan is clean.
+
+---
+
+## Step 2 — Create the Supabase project (backend + database)
+
+**Goal:** Create the database, auth, and API backend.
+
+### 2.1 Create project
+
+1. Open [https://supabase.com/dashboard](https://supabase.com/dashboard)
+2. Click **New project**
+3. Choose:
+   - A strong database password (save it somewhere safe)
+   - A nearby region
+4. Wait until the project is ready
+
+### 2.2 Copy API values
+
+Go to **Project Settings → API** and copy:
+
+| Value | Save as |
+|---|---|
+| Project URL | `SUPABASE_URL` |
+| Publishable / anon key | `PUBLISHABLE_KEY` |
+| Project reference (in URL) | `PROJECT_REF` |
+
+### Safety rule
+
+- Use the **publishable/anon** key in the frontend
+- **Never** put the `service_role` key in Vercel, GitHub, or frontend code  
+  Supabase injects it automatically inside Edge Functions
+
+### 2.3 Link CLI and apply database schema
+
+In your project folder:
 
 ```bash
 npx supabase login
@@ -30,98 +126,260 @@ npx supabase link --project-ref <PROJECT_REF>
 npx supabase db push
 ```
 
-4. **Authentication -> Providers -> Email**: enabled. For reviewers, either disable "Confirm email" or create a pre-confirmed reviewer user (Authentication -> Users -> Add user).
-5. **Authentication -> URL Configuration**: *Site URL* = your Vercel URL (step 4); add `https://<your-vercel-domain>/**` to *Redirect URLs* (and `http://localhost:5173/**` for local dev).
-6. **Authentication -> Providers -> Facebook**: enable it and paste the Meta **App ID** and **App Secret** (step 3 of the Meta guide). Copy the callback URL shown there (`https://<PROJECT_REF>.supabase.co/auth/v1/callback`) into the Meta app's *Valid OAuth Redirect URIs* (see `META-SETUP-GUIDE.md`).
+This creates tables, RLS policies, functions, private storage, and realtime settings.
 
-## 3. Vercel (frontend)
+### 2.4 Auth settings (Email)
 
-1. Vercel -> **Add New Project** -> import the GitHub repo. Framework preset: Vite (also set by `vercel.json`).
-2. **Environment Variables** (Production and Preview):
+1. Go to **Authentication → Providers → Email**
+2. Make sure Email is enabled
+3. For reviewers, choose one:
+   - Disable **Confirm email**, or
+   - Create a pre-confirmed reviewer user under **Authentication → Users → Add user**
 
-| Name | Value |
-|---|---|
-| `VITE_SUPABASE_URL` | Project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable/anon key |
-| `VITE_META_APP_ID` | Meta App ID (public) |
-| `VITE_META_WHATSAPP_CONFIG_ID` | Embedded Signup configuration id (after Meta guide step 8) |
-| `VITE_META_GRAPH_VERSION` | `v26.0` (or the version you tested with) |
-| `VITE_CONTACT_EMAIL` | contact address shown in the privacy policy |
+### 2.5 Auth URL configuration (temporary first, then finalize later)
 
-These are **public** values. Do not add any secret here.
+Go to **Authentication → URL Configuration**:
 
-3. Deploy. Note the production URL: this is `APP_ORIGIN` (e.g. `https://omniconnect-yourname.vercel.app`). Open it in an incognito window; the sign-in page should load, and `/privacy`, `/terms`, `/data-deletion` should load too.
-4. Go back to Supabase **Authentication -> URL Configuration** and set the Site URL to this URL.
+1. For now, you can leave Site URL blank/temporary until Vercel is ready
+2. Later (after Step 3) set:
+   - **Site URL** = your Vercel URL (`APP_ORIGIN`)
+   - **Redirect URLs** add:
+     - `https://<your-vercel-domain>/**`
+     - `http://localhost:5173/**` (for local development)
 
-## 4. Edge Function secrets and deployment
+### 2.6 Facebook provider (do this after Meta app exists)
 
-```bash
-cp supabase/.env.example supabase/.env      # supabase/.env is git-ignored
-openssl rand -base64 32                     # paste as TOKEN_ENCRYPTION_KEY
+When you have Meta App ID + App Secret (from `docs/META-SETUP-GUIDE.md`):
+
+1. Go to **Authentication → Providers → Facebook**
+2. Enable it
+3. Paste App ID + App Secret
+4. Copy the callback URL shown there:
+
+```text
+https://<PROJECT_REF>.supabase.co/auth/v1/callback
 ```
 
-Fill `supabase/.env`:
+5. Add that URL into Meta’s **Valid OAuth Redirect URIs** (Meta guide Step 5)
 
-* `APP_ORIGIN` = the Vercel URL (no trailing slash, no path)
-* `TOKEN_ENCRYPTION_KEY` = the random value above. **Back it up**: losing it makes stored tokens unreadable (users would reconnect).
-* `META_APP_ID`, `META_APP_SECRET` (Meta app -> Settings -> Basic)
-* `META_VERIFY_TOKEN` = any random string you invent (`openssl rand -hex 24`)
-* `META_GRAPH_VERSION` = `v26.0`
-* `META_SANDBOX_ACCESS_TOKEN`, `META_SANDBOX_PHONE_NUMBER_ID`, `META_SANDBOX_WABA_ID` from the WhatsApp **API Setup** page
-* optional YouTube: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+Done when: Supabase project exists, schema is pushed, and email auth works.
 
-Then:
+---
+
+## Step 3 — Deploy frontend on Vercel
+
+**Goal:** Put the website online.
+
+### 3.1 Create Vercel project
+
+1. Open Vercel
+2. Click **Add New Project**
+3. Import your GitHub repository
+4. Framework preset: **Vite** (also set by `vercel.json`)
+
+### 3.2 Add environment variables
+
+Add these for **Production** and **Preview**:
+
+| Name | Value | Notes |
+|---|---|---|
+| `VITE_SUPABASE_URL` | your `SUPABASE_URL` | public |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | your publishable/anon key | public |
+| `VITE_META_APP_ID` | Meta App ID | public |
+| `VITE_META_WHATSAPP_CONFIG_ID` | from Meta guide Step 8 (Embedded Signup) | can add later |
+| `VITE_META_GRAPH_VERSION` | `v26.0` | or the version you tested |
+| `VITE_CONTACT_EMAIL` | email shown on privacy page | public |
+
+### Safety rule
+
+These are **public** values only.  
+Do **not** add:
+
+- `META_APP_SECRET`
+- `service_role`
+- `META_VERIFY_TOKEN`
+- `TOKEN_ENCRYPTION_KEY`
+
+### 3.3 Deploy and test
+
+1. Deploy the project
+2. Copy the production URL → this is `APP_ORIGIN`  
+   Example: `https://omniconnect-yourname.vercel.app`
+3. Open it in an **incognito** window
+4. Check that these pages load:
+   - Sign-in page
+   - `/privacy`
+   - `/terms`
+   - `/data-deletion`
+
+### 3.4 Finish Supabase URL config
+
+Go back to Supabase → **Authentication → URL Configuration**:
+
+- Set **Site URL** = `APP_ORIGIN`
+- Confirm Redirect URLs include `https://<your-vercel-domain>/**`
+
+Done when: live site opens in incognito and shows the sign-in page.
+
+---
+
+## Step 4 — Edge Function secrets and deploy
+
+**Goal:** Deploy the backend functions OmniConnect needs for OAuth, webhooks, and data deletion.
+
+### 4.1 Create local secrets file
+
+```bash
+cp supabase/.env.example supabase/.env
+openssl rand -base64 32
+```
+
+Paste the random value as `TOKEN_ENCRYPTION_KEY`.
+
+### 4.2 Fill `supabase/.env`
+
+| Variable | What to put |
+|---|---|
+| `APP_ORIGIN` | Vercel URL, no trailing slash |
+| `TOKEN_ENCRYPTION_KEY` | random value from above (**back it up**) |
+| `META_APP_ID` | Meta App ID |
+| `META_APP_SECRET` | Meta App Secret |
+| `META_VERIFY_TOKEN` | invent any random string (`openssl rand -hex 24`) |
+| `META_GRAPH_VERSION` | `v26.0` |
+| `META_SANDBOX_ACCESS_TOKEN` | from WhatsApp API Setup (Meta guide) |
+| `META_SANDBOX_PHONE_NUMBER_ID` | from WhatsApp API Setup |
+| `META_SANDBOX_WABA_ID` | from WhatsApp API Setup |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | optional (YouTube) |
+
+### Important about `TOKEN_ENCRYPTION_KEY`
+
+If you lose this key, stored Meta tokens become unreadable and users must reconnect accounts. Keep a backup somewhere safe (not in git).
+
+### 4.3 Upload secrets and deploy functions
 
 ```bash
 npx supabase secrets set --env-file supabase/.env
 npx supabase functions deploy social meta-webhook meta-data-deletion
 ```
 
-`verify_jwt = false` is set in `supabase/config.toml` on purpose (see the comments there): `social` validates the user JWT itself, and the two Meta callbacks are authenticated by cryptographic signatures.
+### Why JWT verify is off in config
 
-Function URLs (needed in Meta):
+`verify_jwt = false` in `supabase/config.toml` is intentional:
 
-* Webhook: `https://<PROJECT_REF>.supabase.co/functions/v1/meta-webhook`
-* Data deletion: `https://<PROJECT_REF>.supabase.co/functions/v1/meta-data-deletion?type=delete`
-* Deauthorize: `https://<PROJECT_REF>.supabase.co/functions/v1/meta-data-deletion?type=deauthorize`
+- `social` checks the user JWT itself
+- Meta webhook / data-deletion callbacks use cryptographic signatures instead
 
-Quick checks:
+### 4.4 Function URLs (needed in Meta)
+
+| Purpose | URL |
+|---|---|
+| Webhook | `https://<PROJECT_REF>.supabase.co/functions/v1/meta-webhook` |
+| Data deletion | `https://<PROJECT_REF>.supabase.co/functions/v1/meta-data-deletion?type=delete` |
+| Deauthorize | `https://<PROJECT_REF>.supabase.co/functions/v1/meta-data-deletion?type=deauthorize` |
+
+### 4.5 Quick health checks
 
 ```bash
-# should print the challenge (123) when the verify token matches, 403 otherwise
+# Should print: 123
 curl -s "https://<PROJECT_REF>.supabase.co/functions/v1/meta-webhook?hub.mode=subscribe&hub.verify_token=<META_VERIFY_TOKEN>&hub.challenge=123"
-# unsigned POST must be rejected with 401
+
+# Should print: 401
 curl -s -o /dev/null -w "%{http_code}\n" -X POST -d '{}' "https://<PROJECT_REF>.supabase.co/functions/v1/meta-webhook"
 ```
 
-## 5. Meta app configuration
+Done when: all three functions are deployed and the webhook challenge returns `123`.
 
-Follow `docs/META-SETUP-GUIDE.md` (you have no Meta developer account yet, so it starts from zero). It needs the three URLs above and your Vercel URL.
+---
 
-## 6. First end-to-end run
+## Step 5 — Configure the Meta app
 
-1. Open the Vercel URL in an incognito window, register, confirm, **create a workspace** (you become its administrator).
-2. **Connected accounts -> Connect Facebook** -> choose a test Page -> confirm it in the selection dialog -> send a message to the Page from another Facebook account -> it appears within seconds -> reply.
-3. **Connect Instagram** with an Instagram professional account linked to that Page; send a DM or comment; reply.
-4. **Connect WhatsApp via Meta** (Embedded Signup) or **Use Meta sandbox test number**; send a WhatsApp message to the test number from a registered recipient; reply within 24 hours.
-5. Record the 2-3 minute video (`docs/SUBMISSION.md`).
+**Goal:** Connect Facebook / Instagram / WhatsApp to OmniConnect.
 
-## 7. Updating
+Follow the full beginner guide:
 
-* Frontend: push to `main`; Vercel redeploys.
-* Database: add a new file in `supabase/migrations/` and `npx supabase db push`. Never edit an applied migration.
-* Functions: `npx supabase functions deploy <name>` after changes. Re-run `npm run check` first.
+➡️ `docs/META-SETUP-GUIDE.md`
 
-## 8. Troubleshooting
+You will need:
 
-| Symptom | Likely cause |
+- `APP_ORIGIN`
+- `SUPABASE_URL`
+- webhook + data-deletion URLs from Step 4
+
+Done when: Meta app products, login redirects, and webhooks are configured.
+
+---
+
+## Step 6 — First end-to-end test
+
+**Goal:** Prove the full product works before recording the submission video.
+
+1. Open `APP_ORIGIN` in an **incognito** window
+2. Register / sign in
+3. Confirm email if required
+4. **Create a workspace** (you become administrator)
+5. Go to **Connected accounts → Connect Facebook**
+   - Choose your test Page
+   - Confirm in the selection dialog
+   - Status should show Connected
+6. From a second Facebook account, message the Page
+   - Message appears in OmniConnect
+   - Reply from OmniConnect → arrives in Messenger
+7. **Connect Instagram** (professional account linked to that Page)
+   - Send a DM or comment
+   - Reply from OmniConnect
+8. WhatsApp:
+   - Use **Connect WhatsApp via Meta**, or
+   - Use **Use Meta sandbox test number**
+   - Send a WhatsApp message from a registered phone
+   - Reply within 24 hours
+9. Record the 2–3 minute demo video  
+   See `docs/SUBMISSION.md`
+
+Done when: Facebook, Instagram, and WhatsApp message flows all work.
+
+---
+
+## Step 7 — How to update later
+
+| What changed | What to do |
 |---|---|
-| "Server setup required: X" in a function error | secret `X` not set: `supabase secrets set` then redeploy |
-| Meta dialog: "Invalid Scopes" | app lacks that product/use case; remove the scope or add the product (code only requests valid names) |
-| Meta dialog: "URL blocked / redirect_uri not whitelisted" | add `<APP_ORIGIN>/oauth/callback` exactly to Valid OAuth Redirect URIs |
-| Back on `/oauth/callback` with "not started from this browser tab" | the flow was opened in a different tab/browser; start again from Connected accounts |
-| Webhook verify fails in Meta | `META_VERIFY_TOKEN` differs from the value typed in the dashboard, or the function is not deployed |
-| Messages never arrive | Page not subscribed (reconnect it), webhook fields not subscribed on the right object, or app in Dev mode and sender is not an app admin/tester |
-| Instagram DMs missing | in the Instagram app: Settings -> Messages and story replies -> Connected tools -> **Allow access to messages** |
-| Reply rejected: "24-hour customer service window is closed" | expected Meta rule; reply on the source platform or use an approved template (out of scope) |
-| Reply shows "delivery is uncertain" | the platform timed out; check the channel, then an administrator picks *delivered / not delivered* |
+| Frontend code | Push to `main` → Vercel redeploys automatically |
+| Database schema | Add a **new** file in `supabase/migrations/`, then `npx supabase db push` |
+| Edge Functions | `npx supabase functions deploy <name>` after changes |
+
+Rules:
+
+- Never edit an already-applied migration file
+- Run `npm run check` before deploying important changes
+
+---
+
+## Step 8 — Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Function error: `Server setup required: X` | Secret `X` missing | Add it in `supabase/.env`, run `supabase secrets set`, redeploy |
+| Meta dialog: Invalid Scopes | App missing that product/use case | Add the product in Meta, or remove invalid scope (code already uses valid names) |
+| Meta dialog: URL blocked / redirect_uri not whitelisted | Callback URL missing | Add exactly `APP_ORIGIN/oauth/callback` to Valid OAuth Redirect URIs |
+| `/oauth/callback` says flow not started from this browser tab | Started in a different tab/browser | Start again from Connected accounts in the same tab |
+| Webhook verify fails in Meta | Token mismatch or function not deployed | Match `META_VERIFY_TOKEN`; deploy `meta-webhook` |
+| Messages never arrive | Page not subscribed / wrong webhook object / sender has no role | Reconnect Page; check Page vs Instagram fields; add sender as Tester |
+| Instagram DMs missing | Instagram message access disabled | Instagram app → Settings → Messages and story replies → Connected tools → Allow access to messages |
+| Reply rejected: 24-hour window closed | Expected Meta rule | Reply on the source platform, or use approved templates (out of scope) |
+| Reply shows “delivery is uncertain” | Platform timed out | Check channel; an administrator marks delivered / not delivered |
+
+---
+
+## Suggested full order (summary)
+
+1. Prerequisites + `npm run check`
+2. Push clean code to GitHub
+3. Create Supabase project + `db push`
+4. Deploy frontend on Vercel → get `APP_ORIGIN`
+5. Set Supabase Site URL / Redirect URLs
+6. Fill `supabase/.env` → set secrets → deploy Edge Functions
+7. Complete Meta setup (`META-SETUP-GUIDE.md`)
+8. End-to-end test all channels
+9. Record demo and submit (`SUBMISSION.md`)
+
+If something fails, use Step 8 first, then re-check the matching step above.

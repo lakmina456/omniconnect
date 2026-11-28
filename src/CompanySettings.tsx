@@ -7,7 +7,7 @@ const empty:Details={name:'',supportEmail:'',website:'',description:''};
 export function CompanySettings(){
   const a=useApp(),[details,setDetails]=useState<Details>(empty),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{
-    if(a.demo){setDetails({name:'Studio North',supportEmail:'hello@example.test',website:'',description:'Synthetic demo company'});return;}
+    if(a.demo){setDetails({name:'Demo Company',supportEmail:'hello@example.test',website:'',description:'Synthetic demo company'});return;}
     if(!supabase||!a.workspaceId)return;let active=true;
     supabase.from('workspaces').select('name,details').eq('id',a.workspaceId).single().then(({data,error})=>{if(!active)return;if(error){setError(error.message);return;}if(data)setDetails({...empty,...data.details,name:data.name});});return()=>{active=false;};
   },[a.workspaceId,a.demo]);

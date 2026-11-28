@@ -308,7 +308,7 @@ export function SignIn() {
           {mode === 'signup' && (
             <>
               <label>
-                Full name <small>(optional)</small>
+                <span>Full name <small>(optional)</small></span>
                 <input
                   type="text"
                   autoComplete="name"

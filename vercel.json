@@ -7,7 +7,8 @@
     { "source": "/privacy", "destination": "/index.html" },
     { "source": "/terms", "destination": "/index.html" },
     { "source": "/data-deletion", "destination": "/index.html" },
-    { "source": "/oauth/callback", "destination": "/index.html" }
+    { "source": "/oauth/callback", "destination": "/index.html" },
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

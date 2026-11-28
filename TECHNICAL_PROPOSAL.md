@@ -2,7 +2,7 @@
 
 **Role:** Full-Stack Software Engineer (3-month contract), Creativex Technology
 **Reference:** CXT-HR-TA-2026-01
-**Live URL:** `<FILL AFTER DEPLOY: https://…vercel.app>` | **Repository:** `<FILL: https://github.com/…>`
+**Live URL:** `https://omniconnect-lakmina.vercel.app` | **Repository:** [https://github.com/lakmina456/omniconnect](https://github.com/lakmina456/omniconnect)
 **Stack of this prototype:** React 19 + TypeScript + Vite, Supabase (Auth, PostgreSQL with RLS, Edge Functions on Deno), Vercel hosting.
 
 This document answers the six topics in Section 5 of the brief. Section 7 states plainly what is verified by automated tests in the repository and what can only be verified against a live Meta app.
@@ -118,7 +118,7 @@ sequenceDiagram
 ```
 
 **Scopes:** `pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement, pages_messaging, pages_read_user_content`.
-*Note:* the brief lists `pages_manage_messages`. That name does not exist in Meta's permissions reference; the Messenger permission is **`pages_messaging`**, which is what the code requests (an invalid scope would make the whole dialog fail).
+*Note:* the brief lists `pages_manage_messages`. That name does not exist in Meta's permissions reference; the Messenger permission is `pages_messaging`, which is what the code requests (an invalid scope would make the whole dialog fail).
 
 **Token refresh lifecycle.** User token: long-lived, about 60 days, only used during connection. Page tokens: non-expiring unless the user changes their Facebook password, removes the app, or loses the Page role. Any Graph error code 190 or HTTP 401 is mapped to `ProviderError(kind='auth')`, sets `connected_accounts.status='error'` with a human message, and the UI shows "Reconnect this account". Webhook deauthorize callbacks disconnect accounts immediately.
 
@@ -292,7 +292,7 @@ Storage follows the same rule: the `message-media` bucket is private, objects li
 2. **How.** AES-256-GCM, random 96-bit IV per write, format `v1.<iv>.<ciphertext+tag>`. The **account id is bound as additional authenticated data**, so a ciphertext copied to another row does not decrypt.
 3. **Key.** `TOKEN_ENCRYPTION_KEY` (32 random bytes) exists only as an Edge Function secret: a database dump or SQL-injection read of the table yields nothing usable. `key_version` supports rotation (decrypt with old, re-encrypt with new).
 4. **Short-lived staging.** Unconfirmed Page tokens are held in `pending_connections` (also ciphertext, 10 minute expiry).
-5. **No browser exposure.** Tokens are never returned by any API; `VITE_*` contains only the Supabase URL/publishable key and public Meta ids. A CI secret scan (`scripts/secret-scan.sh`) fails the build on secret-like names in `VITE_*`, secrets referenced from `src/`, committed key material, unofficial WhatsApp libraries, or tokens written to web storage.
+5. **No browser exposure.** Tokens are never returned by any API; `VITE_`* contains only the Supabase URL/publishable key and public Meta ids. A CI secret scan (`scripts/secret-scan.sh`) fails the build on secret-like names in `VITE_*`, secrets referenced from `src/`, committed key material, unofficial WhatsApp libraries, or tokens written to web storage.
 6. **Alternative.** Supabase Vault (`vault.create_secret`) is a drop-in replacement for the cipher layer on plans where it is available; in the Firebase production stack the equivalent is Secret Manager (Section 6).
 
 ---
@@ -360,7 +360,7 @@ stateDiagram-v2
 
 * **24-hour window** is enforced **on the server** (`replyWindow(last_inbound_at)`), not only in the UI; the boundary is unit-tested to the millisecond.
 * **Explicit confirmation:** the composer opens a confirm dialog showing the exact text, recipient and channel before any send.
-* **`operation_id`** is generated when the dialog opens and reused only when no HTTP response arrived (browser timeout/offline). The server then either returns the stored result (`replayed`), or reports that the attempt is unresolved. A new id is generated after any definite server answer.
+* `operation_id` is generated when the dialog opens and reused only when no HTTP response arrived (browser timeout/offline). The server then either returns the stored result (`replayed`), or reports that the attempt is unresolved. A new id is generated after any definite server answer.
 * **5xx / timeout handling:** these are *ambiguous* because Meta may have delivered the message. The operation becomes `uncertain`, the conversation is locked (`uncertain_reply`), the UI explains why, and **nothing is resent automatically**. Only an administrator can resolve it after checking the source platform, through an audited action (`releaseSendLock`).
 * **Recording order:** once Meta confirms a message id, the operation is marked `sent` *first*; bookkeeping failures afterwards cannot cause a resend.
 * **One active send per conversation** is guaranteed by the partial unique index, so two agents cannot double-send.

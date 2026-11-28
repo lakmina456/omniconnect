@@ -61,6 +61,7 @@ export function Accounts() {
   }
 
   async function connectWhatsApp() {
+    if (a.demo) { a.setToast('Exit the demo and sign in to connect a real channel.'); return; }
     setBusy('whatsapp'); setError('');
     try {
       const signup = await launchWhatsAppSignup({ appId: meta.appId, version: meta.graphVersion, configId: meta.whatsappConfigId });
@@ -71,6 +72,7 @@ export function Accounts() {
   }
 
   async function connectSandbox() {
+    if (a.demo) { a.setToast('Exit the demo and sign in to connect a real channel.'); return; }
     setBusy('sandbox'); setError('');
     try {
       await a.action('connectWhatsAppSandbox', {});

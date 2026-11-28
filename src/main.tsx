@@ -17,6 +17,7 @@ import {OAuthReturn} from './OAuthReturn';
 import {Privacy,Terms,DataDeletion} from './Legal';
 import {labels,platforms,type Platform,type Conversation,type Message,type Template} from './types';
 import './styles.css';
+import './dashboard-ui.css';
 export {Brand,Footer};
 const platformMarks:Record<Platform,string>={whatsapp:'◔',facebook:'f',instagram:'◎',tiktok:'♪',youtube:'▶'};
 function PlatformIcon({platform,small=false}:{platform:Platform;small?:boolean}){return <span aria-label={labels[platform]} className={`platform ${platform} ${small?'small':''}`}>{platformMarks[platform]}</span>;}

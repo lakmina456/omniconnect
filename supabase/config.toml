@@ -1,0 +1,13 @@
+# project_id is deliberately omitted: link YOUR project with
+#   supabase link --project-ref <your-ref>
+
+# verify_jwt = false is intentional for all three functions:
+#  - social:               browser calls; the function validates the bearer JWT and workspace role itself (_shared/db.ts member()).
+#  - meta-webhook:         called by Meta without a Supabase JWT; authenticated by the raw-body HMAC signature.
+#  - meta-data-deletion:   called by Meta; authenticated by the signed_request HMAC.
+[functions.social]
+verify_jwt = false
+[functions.meta-webhook]
+verify_jwt = false
+[functions.meta-data-deletion]
+verify_jwt = false

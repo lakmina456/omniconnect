@@ -1,0 +1,22 @@
+node_modules/
+dist/
+functions/lib/
+.env
+.env.local
+functions/.env*
+!functions/.env.example
+*-debug.log
+.firebase/
+*.tsbuildinfo
+coverage/
+functions/.secret.local
+.emulator-cache/
+*firebase-adminsdk*.json
+*client_secret*.json
+service-account*.json
+# Private Supabase configuration and local tooling
+supabase/.env*
+!supabase/.env.example
+supabase/.temp/
+supabase/.branches/
+*.zip

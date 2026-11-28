@@ -229,9 +229,13 @@ export async function googleSignIn(): Promise<void> {
 export async function facebookSignIn(): Promise<void> {
   const client = requireSupabase();
   try {
+    // The Meta app is a Business-type app (Facebook Login for Business). Its login
+    // dialog rejects a request that asks only for email/public_profile ("This app
+    // needs at least one supported permission"), so sign-in also asks for the
+    // read-only pages_show_list.
     const { error } = await client.auth.signInWithOAuth({
       provider: 'facebook',
-      options: { redirectTo: location.origin + location.pathname, scopes: 'email,public_profile' },
+      options: { redirectTo: location.origin + location.pathname, scopes: 'email,public_profile,pages_show_list' },
     });
     if (error) throw error;
   } catch (err) {

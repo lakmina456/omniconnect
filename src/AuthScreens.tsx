@@ -32,6 +32,9 @@ import { Brand, Footer } from './Brand';
  * Shared pieces                                                               *
  * -------------------------------------------------------------------------- */
 
+/** Only show Google sign-in when the Google provider is enabled in Supabase Auth. */
+const GOOGLE_SIGN_IN_ENABLED = import.meta.env.VITE_ENABLE_GOOGLE_SIGNIN === 'true';
+
 const emailSchema = z
   .string()
   .trim()
@@ -369,14 +372,16 @@ export function SignIn() {
         >
           {oauthPending === 'facebook' ? 'Opening Facebook…' : 'Continue with Facebook'}
         </button>
-        <button
-          type="button"
-          className="wide"
-          disabled={!liveReady || busy}
-          onClick={() => handleOAuth('google')}
-        >
-          {oauthPending === 'google' ? 'Opening Google…' : 'Continue with Google'}
-        </button>
+        {GOOGLE_SIGN_IN_ENABLED && (
+          <button
+            type="button"
+            className="wide"
+            disabled={!liveReady || busy}
+            onClick={() => handleOAuth('google')}
+          >
+            {oauthPending === 'google' ? 'Opening Google…' : 'Continue with Google'}
+          </button>
+        )}
 
         <div className="inline">
           <button type="button" className="text-button" onClick={toggleMode}>

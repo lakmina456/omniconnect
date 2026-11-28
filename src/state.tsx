@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { appUser, type User } from './auth';
+import { appUser, clearWorkspaceStorage, type User } from './auth';
 import { supabase, call } from './supabase';
 import { demoConversations, demoAccounts, demoTemplates, demoMembers, demoNotices, demoMessages } from './demo';
 import type { Conversation, Account, Template, Member, Notice, Message, Role } from './types';
@@ -71,11 +71,41 @@ export function mapRow(path: string, r: any): any {
 function useCollection<T>(path: string | null, demoData: T[], demo: boolean, sort?: string, pageSize = 100, assigned?: string) {
   const [items, setItems] = useState<T[]>(demo ? demoData : []);
   const [error, setError] = useState('');
+  // `loading` is true from the moment a live fetch is initiated until its
+  // first refresh resolves (success or error). Demo mode and null paths stay
+  // false so the auth gate doesn't hang.
+  const [loading, setLoading] = useState<boolean>(!demo && !!path);
+  // Keep loading in sync when `path` / `demo` flip during render so the auth
+  // gate never paints `user + !loading + []` for a frame before the effect runs
+  // (that flash used to push people into CreateWorkspace).
+  const [fetchKey, setFetchKey] = useState(() => `${demo}:${path ?? ''}`);
+  const nextFetchKey = `${demo}:${path ?? ''}`;
+  if (nextFetchKey !== fetchKey) {
+    setFetchKey(nextFetchKey);
+    setError('');
+    setItems(demo ? demoData : []);
+    setLoading(!demo && !!path);
+  }
+  // Exposed `refetch` lets a UI retry button re-trigger the manual refresh
+  // without having to recreate the effect. The ref is reassigned inside the
+  // effect so it always calls into the current closure.
+  const refetchRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     setError('');
-    if (demo) { setItems(demoData); return; }
+    if (demo) {
+      setItems(demoData);
+      setLoading(false);
+      refetchRef.current = () => {};
+      return;
+    }
     setItems([]);
-    if (!supabase || !path) return;
+    if (!supabase || !path) {
+      setLoading(false);
+      refetchRef.current = () => {};
+      return;
+    }
+    setLoading(true);
     let active = true;
     let busy = false;
     const refresh = async () => {
@@ -91,8 +121,10 @@ function useCollection<T>(path: string | null, demoData: T[], demo: boolean, sor
         if (active) setError(e instanceof Error ? e.message : String((e as any).message || e));
       } finally {
         busy = false;
+        if (active) setLoading(false);
       }
     };
+    refetchRef.current = () => { void refresh(); };
     void refresh();
     // Realtime pushes trigger an immediate refresh; the slower timer is only a safety net.
     const timer = setInterval(refresh, 30000);
@@ -105,7 +137,8 @@ function useCollection<T>(path: string | null, demoData: T[], demo: boolean, sor
       window.removeEventListener('smm-refresh', refresh);
     };
   }, [path, demo, sort, pageSize, assigned]);
-  return { items, setItems, error };
+
+  return { items, setItems, error, loading, refetch: () => refetchRef.current() };
 }
 
 const Context = createContext<any>(null);
@@ -118,24 +151,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pageSize, setPageSize] = useState(50);
   const [toast, setToast] = useState('');
   const [syncError, setSyncError] = useState('');
+  // Flipped true when Supabase emits PASSWORD_RECOVERY (the user clicked a
+  // reset link). Main.tsx / AuthScreens.tsx renders the update-password form
+  // while this is true even though a session also exists.
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const clearPasswordRecovery = () => setPasswordRecovery(false);
 
   useEffect(() => {
     if (!supabase) return;
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (active) { setUser(data.session ? appUser(data.session.user) : null); setAuthLoading(false); }
+      if (!active) return;
+      setUser(data.session ? appUser(data.session.user) : null);
+      setAuthLoading(false);
+    }).catch(() => {
+      // Never hang the gate: on failure assume no session and let the UI show
+      // the sign-in screen (the user can retry from there).
+      if (active) {
+        setUser(null);
+        setAuthLoading(false);
+      }
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        // Don't clobber the user or authLoading on recovery: Supabase still
+        // emits a session with this event so updateUser() is callable.
+        setPasswordRecovery(true);
+        if (session) setUser(appUser(session.user));
+        setAuthLoading(false);
+        return;
+      }
       setUser(session ? appUser(session.user) : null);
       setAuthLoading(false);
+      if (event === 'SIGNED_OUT' || !session) {
+        setPasswordRecovery(false);
+        // Drop persisted workspace so the next account never inherits it.
+        clearWorkspaceStorage();
+        setWorkspaceId('');
+      }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
 
   const memberships = useCollection<{ id: string; name: string; role: Role }>(user ? `users/${user.uid}/workspaces` : null, [], false);
   useEffect(() => {
-    if (!demo && memberships.items.length && !memberships.items.some((w) => w.id === workspaceId)) setWorkspaceId(memberships.items[0].id);
-  }, [memberships.items, workspaceId, demo]);
+    // Only auto-pick a workspace after the first memberships fetch resolves —
+    // otherwise an initial empty list would flip workspaceId to '' every mount.
+    if (demo || memberships.loading) return;
+    if (memberships.items.length && !memberships.items.some((w) => w.id === workspaceId)) {
+      setWorkspaceId(memberships.items[0].id);
+    }
+  }, [memberships.items, memberships.loading, workspaceId, demo]);
 
   const role: Role = demo ? 'admin' : memberships.items.find((w) => w.id === workspaceId)?.role || 'analyst';
   const base = demo ? null : user && workspaceId ? `workspaces/${workspaceId}` : null;
@@ -157,6 +223,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 6000); return () => clearTimeout(t); }, [toast]);
 
   // Supabase Realtime: pushes row changes (already filtered by RLS) so the inbox updates instantly.
+  // Depend on `user?.uid` rather than the user object: the object identity
+  // changes on every onAuthStateChange re-fire, which would otherwise rebuild
+  // the channel subscription unnecessarily.
   useEffect(() => {
     if (demo || !supabase || !workspaceId || !user) return;
     const refresh = () => window.dispatchEvent(new Event('smm-refresh'));
@@ -166,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     channel.subscribe();
     return () => { void supabase!.removeChannel(channel); };
-  }, [demo, workspaceId, user]);
+  }, [demo, workspaceId, user?.uid]);
 
   async function action(name: string, data: Record<string, unknown>) {
     try {
@@ -200,7 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const first = setTimeout(poll, 3000);
     const timer = setInterval(poll, 60 * 1000);
     return () => { clearTimeout(first); clearInterval(timer); };
-  }, [demo, user, workspaceId, role]);
+  }, [demo, user?.uid, workspaceId, role]);
 
   function enterDemo(value: boolean) { sessionStorage.setItem('omni-demo', String(value)); setDemo(value); }
   async function updateConversation(id: string, patch: Partial<Conversation>) {
@@ -214,6 +283,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       conversations, accounts: accounts.items, templates: templates.items, setTemplates: templates.setItems, members: members.items,
       notices: notices.items, setNotices: notices.setItems, localMessages, setLocalMessages, updateConversation, action, toast, setToast, pageSize, setPageSize,
       error: [rawConversations.error, accounts.error, memberships.error, syncError].filter(Boolean).join('; '),
+      // --- Auth / memberships extensions used by AuthScreens and the gate. ---
+      membershipsLoading: memberships.loading,
+      membershipsError: memberships.error,
+      refetchMemberships: memberships.refetch,
+      retryMemberships: memberships.refetch,
+      passwordRecovery,
+      clearPasswordRecovery,
+      setPasswordRecovery,
     }}>
       {children}
     </Context.Provider>
@@ -229,6 +306,15 @@ export function useApp() {
     setLocalMessages: React.Dispatch<React.SetStateAction<Record<string, Message[]>>>; updateConversation: (id: string, p: Partial<Conversation>) => Promise<void>;
     action: (name: string, data: Record<string, unknown>) => Promise<any>; toast: string; setToast: (s: string) => void; pageSize: number;
     setPageSize: React.Dispatch<React.SetStateAction<number>>; error: string;
+    // Auth hardening: gate on membershipsLoading before empty→CreateWorkspace;
+    // membershipsError + retryMemberships for a dedicated retry UI.
+    membershipsLoading: boolean;
+    membershipsError: string;
+    refetchMemberships: () => void;
+    retryMemberships: () => void;
+    passwordRecovery: boolean;
+    clearPasswordRecovery: () => void;
+    setPasswordRecovery: (v: boolean) => void;
   };
 }
 export { useCollection };

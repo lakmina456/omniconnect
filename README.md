@@ -9,13 +9,17 @@ Built as the technical assessment for Creativex Technology (CXT-HR-TA-2026-01).
 | Frontend | React 19, TypeScript, Vite (hosted on Vercel) |
 | Backend | Supabase: Auth, PostgreSQL with Row-Level Security, Realtime, Storage, Edge Functions (Deno) |
 | Channels | Facebook Pages + Messenger, Instagram Professional, WhatsApp Cloud API (Embedded Signup + sandbox), YouTube |
-| Docs | [`TECHNICAL_PROPOSAL.md`](TECHNICAL_PROPOSAL.md) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/META-SETUP-GUIDE.md`](docs/META-SETUP-GUIDE.md) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Docs | [`TECHNICAL_PROPOSAL.md`](TECHNICAL_PROPOSAL.md) (architecture, OAuth/webhook design, security, App Review plan, Firebase port plan) |
 
-**Live app:** `<VERCEL URL>`  **Reviewer login:** see `docs/SUBMISSION.md`
+**Live app:** https://omniconnect-lakmina.vercel.app  
+**Repository:** https://github.com/lakmina456/omniconnect  
+**Reviewer login:** a confirmed workspace-administrator account; the credentials are sent with the submission email (never stored in this public repository). You can also create your own account on the sign-in page, or open the labelled demo workspace without signing in.  
+**Flow:** Connected accounts → Connect Facebook / Instagram / WhatsApp  
+**Note:** the Meta permissions are at standard access (no App Review yet), so only people with a role on the Meta app can authorize Facebook / Instagram / WhatsApp. Add a reviewer's Facebook account as an app Tester if they should run the connect flows themselves. The screen recording (link in the submission email) shows the flows with test assets.
 
 ## What it does
 
-* **Sign in** with email/password, **Continue with Facebook** or Google. Signing in never grants access to anyone's Pages.
+* **Sign in** with email/password or **Continue with Facebook**. Signing in only asks for `email`, `public_profile` and the read-only `pages_show_list` (a Business-type Meta app refuses a login without at least one business permission); it never connects a Page.
 * **Workspaces** isolate each customer. Roles: Admin, Marketing, Support Agent, Analyst.
 * **Direct channel login buttons** (administrators): Connect Facebook, Connect Instagram, Connect WhatsApp via Meta (Embedded Signup) and a labelled Meta sandbox number. Facebook/Instagram show the discovered assets and require an explicit confirmation.
 * **Unified inbox** with realtime updates, assignment, notes, saved replies, status and priority.
@@ -41,7 +45,20 @@ npm run dev                       # http://127.0.0.1:5173
 npm run check                     # typecheck + build + tests + Deno typecheck of the Edge Functions
 ```
 
-The **demo workspace** on the sign-in page uses clearly labelled synthetic data and never contacts a provider. Real channels need your own Supabase project and Meta app: follow [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) then [`docs/META-SETUP-GUIDE.md`](docs/META-SETUP-GUIDE.md).
+The **demo workspace** on the sign-in page uses clearly labelled synthetic data and never contacts a provider. Real channels need your own Supabase project and Meta app: see **Deploying your own copy** below.
+
+## Deploying your own copy
+
+1. **Supabase:** create a project, apply `supabase/migrations/` (`supabase db push`), deploy the three functions (`supabase functions deploy social meta-webhook meta-data-deletion`, all with `verify_jwt = false` as set in `supabase/config.toml`) and set the Edge Function secrets listed below. Enable the Email and Facebook auth providers; add your site URL to Auth → URL Configuration.
+2. **Vercel:** import the repository, set the `VITE_*` variables from `.env.example`, deploy.
+3. **Meta app (Business type)** with the Messenger, Instagram, WhatsApp and "Manage everything on your Page" use cases:
+   * App domains: your Vercel domain **and** `<project-ref>.supabase.co` (the Supabase auth callback lives there).
+   * Valid OAuth redirect URIs: `https://<app>/oauth/callback` and `https://<project-ref>.supabase.co/auth/v1/callback`; Allowed domains for the JS SDK: `https://<app>/`.
+   * Permissions added: `email`, `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_metadata`, `pages_manage_posts`, `pages_manage_engagement`, `pages_messaging`, `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`, `whatsapp_business_management`, `whatsapp_business_messaging`. A scope the app has not added makes the whole Meta dialog fail.
+   * Webhooks: callback `https://<project-ref>.supabase.co/functions/v1/meta-webhook` with your `META_VERIFY_TOKEN`; Page fields `messages`, `messaging_postbacks`, `feed`; Instagram `messages`, `comments`; WhatsApp `messages`.
+   * Privacy `/privacy`, Terms `/terms`, data deletion `https://<project-ref>.supabase.co/functions/v1/meta-data-deletion`.
+   * Facebook Login for Business → Configurations → create from the *WhatsApp Embedded Signup* template; its numeric ID is `VITE_META_WHATSAPP_CONFIG_ID`.
+   * Sandbox: `META_SANDBOX_PHONE_NUMBER_ID` / `META_SANDBOX_WABA_ID` from WhatsApp → API Setup, and `META_SANDBOX_ACCESS_TOKEN` from a **System User** token (Business settings → System users) with both WhatsApp permissions. The token on the API Setup page expires after 24 hours.
 
 ## Repository layout
 
@@ -57,7 +74,6 @@ supabase/functions/
 tests/                       database (PGlite) + security + parsing tests
 scripts/secret-scan.sh       CI guard against leaked secrets
 .github/workflows/ci.yml     install, secret scan, typecheck, build, tests, Deno check
-docs/                        deployment, Meta setup, submission pack
 TECHNICAL_PROPOSAL.md        the six required sections + verification status
 ```
 

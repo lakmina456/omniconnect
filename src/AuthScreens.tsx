@@ -27,6 +27,7 @@ import { useApp } from './state';
 import { liveReady, call } from './supabase';
 import { platforms, labels } from './types';
 import { Brand, Footer } from './Brand';
+import './auth-ui.css';
 
 /* -------------------------------------------------------------------------- *
  * Shared pieces                                                               *
@@ -256,12 +257,23 @@ export function SignIn() {
     <div className="auth-page">
       <div className="auth-story">
         <Brand />
-        <span className="eyebrow">EVERY CONVERSATION COUNTS</span>
         <h1>
           A little less switching.
           <br />A lot more connection.
         </h1>
         <p>One thoughtful workspace for your messages, comments, and the people behind them.</p>
+        <div className="auth-preview" aria-hidden="true">
+          <div className="auth-preview-head">
+            <PlatformMark platform="whatsapp" />
+            <strong>Unified inbox</strong>
+            <span>Live</span>
+          </div>
+          <div className="auth-preview-bubbles">
+            <p className="inbound">Hi — can you help with my order?</p>
+            <p className="outbound">Of course. I have it open now.</p>
+            <p className="inbound">Perfect, thank you!</p>
+          </div>
+        </div>
         <div className="platform-row">
           {platforms.map((p) => (
             <PlatformMark key={p} platform={p} />
@@ -363,25 +375,27 @@ export function SignIn() {
           </button>
         </form>
 
-        <button
-          type="button"
-          className="wide"
-          disabled={!liveReady || busy}
-          style={{ marginBottom: 10 }}
-          onClick={() => handleOAuth('facebook')}
-        >
-          {oauthPending === 'facebook' ? 'Opening Facebook…' : 'Continue with Facebook'}
-        </button>
-        {GOOGLE_SIGN_IN_ENABLED && (
+        <div className="auth-oauth">
           <button
             type="button"
             className="wide"
             disabled={!liveReady || busy}
-            onClick={() => handleOAuth('google')}
+            onClick={() => handleOAuth('facebook')}
           >
-            {oauthPending === 'google' ? 'Opening Google…' : 'Continue with Google'}
+            <span className="auth-oauth-icon" aria-hidden="true">f</span>
+            {oauthPending === 'facebook' ? 'Opening Facebook…' : 'Continue with Facebook'}
           </button>
-        )}
+          {GOOGLE_SIGN_IN_ENABLED && (
+            <button
+              type="button"
+              className="wide"
+              disabled={!liveReady || busy}
+              onClick={() => handleOAuth('google')}
+            >
+              {oauthPending === 'google' ? 'Opening Google…' : 'Continue with Google'}
+            </button>
+          )}
+        </div>
 
         <div className="inline">
           <button type="button" className="text-button" onClick={toggleMode}>
@@ -492,6 +506,7 @@ export function PasswordRecovery({ onDone }: { onDone?: () => void }) {
   }
 
   return (
+    <div className="auth-stage">
     <div className="center-card">
       <Brand />
       <h1>Set a new password</h1>
@@ -563,6 +578,7 @@ export function PasswordRecovery({ onDone }: { onDone?: () => void }) {
       <Footer />
       <AuthLegalFooter />
     </div>
+    </div>
   );
 }
 
@@ -610,6 +626,7 @@ export function CreateWorkspace() {
   }
 
   return (
+    <div className="auth-stage">
     <div className="center-card">
       <Brand />
       <h1>Make room for your team.</h1>
@@ -648,6 +665,7 @@ export function CreateWorkspace() {
       <Footer />
       <AuthLegalFooter />
     </div>
+    </div>
   );
 }
 
@@ -678,6 +696,7 @@ export function MembershipsErrorRetry({
   onSignOut: () => void;
 }) {
   return (
+    <div className="auth-stage">
     <div className="center-card">
       <Brand />
       <h1>We couldn't load your workspaces</h1>
@@ -694,6 +713,7 @@ export function MembershipsErrorRetry({
       </div>
       <Footer />
       <AuthLegalFooter />
+    </div>
     </div>
   );
 }

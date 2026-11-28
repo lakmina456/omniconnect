@@ -125,7 +125,7 @@ describe('Meta OAuth URLs and Embedded Signup validation', () => {
     expect(withConfig.searchParams.has('scope')).toBe(false);
   });
   it('only real Meta permission names are requested (an invalid scope breaks the whole dialog)', () => {
-    const known = new Set(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_manage_engagement', 'pages_messaging', 'pages_read_user_content', 'instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'whatsapp_business_management', 'whatsapp_business_messaging']);
+    const known = new Set(['pages_show_list', 'pages_read_engagement', 'pages_manage_metadata', 'pages_manage_posts', 'pages_manage_engagement', 'pages_messaging', 'pages_read_user_content', 'instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'whatsapp_business_management', 'whatsapp_business_messaging']);
     for (const list of Object.values(META_SCOPES)) for (const s of list) expect(known.has(s), s).toBe(true);
   });
   it('Embedded Signup result must carry a code and numeric WABA / phone ids', () => {

@@ -6,10 +6,12 @@ export const DEFAULT_GRAPH_VERSION = 'v26.0';
 /**
  * Permissions requested per channel. Kept explicit (not hidden in a dashboard
  * configuration) so reviewers can see exactly what each button asks for.
+ * pages_manage_metadata is required by POST /{page-id}/subscribed_apps, which is
+ * how the Page (and its linked Instagram account) is subscribed to our webhook.
  */
 export const META_SCOPES = {
-  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_manage_engagement', 'pages_messaging', 'pages_read_user_content'],
-  instagram: ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
+  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_metadata', 'pages_manage_posts', 'pages_manage_engagement', 'pages_messaging', 'pages_read_user_content'],
+  instagram: ['pages_show_list', 'pages_read_engagement', 'pages_manage_metadata', 'instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
   whatsapp: ['whatsapp_business_management', 'whatsapp_business_messaging'],
 } as const;
 

@@ -143,20 +143,27 @@ export async function confirmConnection(m: Member, input: { workspaceId: string;
     pending.secret_ciphertext, env('TOKEN_ENCRYPTION_KEY'), pending.id);
 
   let connected = 0;
-  for (const id of new Set(input.selectedIds)) {
-    const page = tokens[id];
-    if (!page) throw new Error('Unknown account selected.');
-    // Subscribe the Page so Meta delivers messages/comments to our webhook.
-    await provider(graphUrl(graphVersion(), `${page.pageId}/subscribed_apps`), page.accessToken, {
-      method: 'POST', body: JSON.stringify({ subscribed_fields: PAGE_SUBSCRIBED_FIELDS }),
-    });
-    await saveAccount({
-      workspaceId: input.workspaceId, platform: pending.platform, externalId: id, name: page.name,
-      parentExternalId: pending.platform === 'instagram' ? page.pageId : undefined,
-      metaUserId: pending.meta_user_id ?? undefined, connectedBy: m.user_id,
-      secret: { access_token: page.accessToken, page_id: page.pageId },
-    });
-    connected++;
+  try {
+    for (const id of new Set(input.selectedIds)) {
+      const page = tokens[id];
+      if (!page) throw new Error('Unknown account selected.');
+      // Subscribe the Page so Meta delivers messages/comments to our webhook.
+      await provider(graphUrl(graphVersion(), `${page.pageId}/subscribed_apps`), page.accessToken, {
+        method: 'POST', body: JSON.stringify({ subscribed_fields: PAGE_SUBSCRIBED_FIELDS }),
+      });
+      await saveAccount({
+        workspaceId: input.workspaceId, platform: pending.platform, externalId: id, name: page.name,
+        parentExternalId: pending.platform === 'instagram' ? page.pageId : undefined,
+        metaUserId: pending.meta_user_id ?? undefined, connectedBy: m.user_id,
+        secret: { access_token: page.accessToken, page_id: page.pageId },
+      });
+      connected++;
+    }
+  } catch (error) {
+    // Nothing was connected: put the selection back so the admin can retry
+    // without repeating the whole Meta authorization.
+    if (connected === 0) await db.from('pending_connections').insert(pending);
+    throw error;
   }
   return { connected };
 }
